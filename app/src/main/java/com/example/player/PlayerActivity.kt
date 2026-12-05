@@ -299,17 +299,36 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         // Subtitle on/off
-        btnSub.setOnClickListener {
-            if (subtitleOn) {
-                lastSpu = player.spuTrack
-                player.spuTrack = -1
-            } else {
-                val first = player.spuTracks?.firstOrNull { it.id != -1 }?.id ?: -1
-                player.spuTrack = if (lastSpu != -1) lastSpu else first
+        btnSub.setOnClickListener { toggleSubtitle() }
+    }
+
+    private var subGuardUntil = 0L
+
+    /** On/off berdasarkan kondisi subtitle yang benar-benar aktif di pemutar. */
+    private fun toggleSubtitle() {
+        val current = player.spuTrack
+        if (current != -1) {
+            // Sedang tampil -> matikan
+            lastSpu = current
+            player.spuTrack = -1
+            subtitleOn = false
+        } else {
+            // Sedang mati -> hidupkan track terakhir, atau track pertama yang ada
+            val tracks = player.spuTracks?.filter { it.id != -1 } ?: emptyList()
+            if (tracks.isEmpty()) {
+                Toast.makeText(
+                    this,
+                    "Video ini tidak punya subtitle. Pakai File > Subtitle untuk memuat atau mengunduh.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
             }
-            subtitleOn = !subtitleOn
-            updateSubButton()
+            val target = tracks.firstOrNull { it.id == lastSpu } ?: tracks.first()
+            player.spuTrack = target.id
+            subtitleOn = true
         }
+        subGuardUntil = System.currentTimeMillis() + 1500
+        updateSubButton()
     }
 
     private fun updateSubButton() {
@@ -427,6 +446,7 @@ class PlayerActivity : AppCompatActivity() {
         player.addSlave(IMedia.Slave.Type.Subtitle, Uri.fromFile(f), true)
         subtitleOn = true
         updateSubButton()
+        subGuardUntil = System.currentTimeMillis() + 2000
         Toast.makeText(this, "Subtitle dimuat", Toast.LENGTH_SHORT).show()
     }
 
@@ -522,6 +542,7 @@ class PlayerActivity : AppCompatActivity() {
                     showTracks("Subtitle Track", player.spuTracks, player.spuTrack) { id ->
                         player.spuTrack = id
                         subtitleOn = id != -1
+                        subGuardUntil = System.currentTimeMillis() + 1500
                         if (id != -1) lastSpu = id
                         updateSubButton()
                     }
@@ -571,6 +592,10 @@ class PlayerActivity : AppCompatActivity() {
             tvTime.text = "${fmt(t)} / ${fmt(len)}"
             btnPlay.setImageResource(if (player.isPlaying) R.drawable.btn_pause else R.drawable.btn_play)
             refreshVolumeUi?.invoke()
+            if (System.currentTimeMillis() > subGuardUntil) {
+                val on = player.spuTrack != -1
+                if (on != subtitleOn) { subtitleOn = on; updateSubButton() }
+            }
             if (player.isPlaying && player.volume != wantedPlayerVolume()) player.volume = wantedPlayerVolume()
             val st = when {
                 stopped -> "Stopped"
