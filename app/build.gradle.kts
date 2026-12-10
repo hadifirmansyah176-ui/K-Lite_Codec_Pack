@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.player"
+    namespace = "com.klitecodec.playerH"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.player"
+        applicationId = "com.klitecodec.playerH"
         minSdk = 21
         targetSdk = 34
         versionCode = 1

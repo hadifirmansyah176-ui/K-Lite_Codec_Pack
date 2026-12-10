@@ -109,7 +109,7 @@
     </FrameLayout>
 
     <!-- Seek bar -->
-    <com.example.player.SeekBarView
+    <com.klitecodec.playerH.SeekBarView
         android:id="@+id/seekBar"
         android:layout_width="match_parent"
         android:layout_height="18dp"
@@ -137,7 +137,7 @@
         <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
 
         <TextView android:id="@+id/btnSub" style="@style/TextBtn" android:gravity="center" android:text="Subtitle: ON" />
-        <com.example.player.BoostButtonView
+        <com.klitecodec.playerH.BoostButtonView
             android:id="@+id/btnBoost"
             android:layout_width="34dp"
             android:layout_height="34dp"
@@ -149,7 +149,7 @@
             android:layout_marginStart="12dp"
             android:padding="2dp"
             android:src="@drawable/ic_vol" />
-        <com.example.player.VolumeBoxView
+        <com.klitecodec.playerH.VolumeBoxView
             android:id="@+id/volumeBox"
             android:layout_width="96dp"
             android:layout_height="26dp"
