@@ -212,8 +212,10 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tvTitle).text = videoName
         trackInfo = ""
         stopped = false
-        subtitleOn = true
+        subtitleOn = false
         lastSpu = -1
+        activeSpu = -1
+        subPendingUntil = System.currentTimeMillis() + 10_000   // cari subtitle otomatis 10 detik
         updateSubButton()
         pfd = contentResolver.openFileDescriptor(uri, "r")
         pfd?.let {
@@ -304,18 +306,41 @@ class PlayerActivity : AppCompatActivity() {
 
     private var subGuardUntil = 0L
 
-    /** On/off berdasarkan kondisi subtitle yang benar-benar aktif di pemutar. */
+    private var activeSpu = -1          // id track subtitle yang sedang dipilih
+    private var subPendingUntil = 0L    // batas waktu pencarian subtitle otomatis
+
+    private fun spuList(): List<MediaPlayer.TrackDescription> =
+        player.spuTracks?.filter { it.id != -1 } ?: emptyList()
+
+    /** Utamakan subtitle Indonesia, kalau tidak ada pakai track pertama. */
+    private fun preferredSpu(): Int? {
+        val l = spuList()
+        if (l.isEmpty()) return null
+        val indo = l.firstOrNull {
+            val n = (it.name ?: "").lowercase()
+            n.contains("indonesia") || n.contains("indo") || Regex("\\b(id|ind)\\b").containsMatchIn(n)
+        }
+        return (indo ?: l.first()).id
+    }
+
+    private fun selectSpu(id: Int) {
+        player.spuTrack = id
+        activeSpu = id
+        subtitleOn = true
+        subPendingUntil = 0
+        updateSubButton()
+    }
+
+    /** Tombol ON/OFF: mematikan subtitle yang tampil, atau menghidupkannya kembali. */
     private fun toggleSubtitle() {
-        val current = player.spuTrack
-        if (current != -1) {
-            // Sedang tampil -> matikan
-            lastSpu = current
+        if (subtitleOn) {
             player.spuTrack = -1
             subtitleOn = false
+            subPendingUntil = 0
+            updateSubButton()
         } else {
-            // Sedang mati -> hidupkan track terakhir, atau track pertama yang ada
-            val tracks = player.spuTracks?.filter { it.id != -1 } ?: emptyList()
-            if (tracks.isEmpty()) {
+            val l = spuList()
+            if (l.isEmpty()) {
                 Toast.makeText(
                     this,
                     "Video ini tidak punya subtitle. Pakai File > Subtitle untuk memuat atau mengunduh.",
@@ -323,12 +348,9 @@ class PlayerActivity : AppCompatActivity() {
                 ).show()
                 return
             }
-            val target = tracks.firstOrNull { it.id == lastSpu } ?: tracks.first()
-            player.spuTrack = target.id
-            subtitleOn = true
+            val id = if (l.any { it.id == activeSpu }) activeSpu else preferredSpu()!!
+            selectSpu(id)
         }
-        subGuardUntil = System.currentTimeMillis() + 1500
-        updateSubButton()
     }
 
     private fun updateSubButton() {
@@ -337,10 +359,10 @@ class PlayerActivity : AppCompatActivity() {
 
     // ---------- volume ----------
     // Volume dasar = volume media Android, jadi saat aplikasi dibuka mengikuti volume bawaan HP.
-    // Boost = penguat tambahan di dalam pemutar: 200% atau 400%.
+    // Boost = penguat tambahan di dalam pemutar: 500%.
     private val audio by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     private var lastIdx = 0
-    private var boostLevel = 0          // 0 = mati, 200, 400
+    private var boostLevel = 0          // 0 = mati, 500 = aktif
     private var eq: MediaPlayer.Equalizer? = null
     private var refreshVolumeUi: (() -> Unit)? = null
 
@@ -354,14 +376,14 @@ class PlayerActivity : AppCompatActivity() {
     private fun wantedPlayerVolume() = if (boostLevel > 0) 200 else 100
 
     /**
-     * 200% = penguat perangkat lunak pemutar (200).
-     * 400% = penguat 200 ditambah preamp equalizer +6 dB (2x lagi).
+     * 500% = penguat perangkat lunak pemutar (200 = 2x)
+     *        ditambah preamp equalizer +8 dB (sekitar 2,5x lagi), total sekitar 5x.
      */
     private fun applyBoost() {
         if (player.volume != wantedPlayerVolume()) player.volume = wantedPlayerVolume()
-        if (boostLevel >= 400) {
+        if (boostLevel > 0) {
             val e = eq ?: MediaPlayer.Equalizer.create().also { eq = it }
-            e.preAmp = 6f
+            e.preAmp = 8f
             player.setEqualizer(e)
         } else if (eq != null) {
             player.setEqualizer(null)
@@ -391,7 +413,7 @@ class PlayerActivity : AppCompatActivity() {
             render()
         }
 
-        // Boost: putih = mati, merah = 200% / 400%
+        // Boost: putih = mati, merah = 500%
         btnBoost.onLevel = { lv ->
             boostLevel = lv
             applyBoost()
@@ -446,7 +468,9 @@ class PlayerActivity : AppCompatActivity() {
         player.addSlave(IMedia.Slave.Type.Subtitle, Uri.fromFile(f), true)
         subtitleOn = true
         updateSubButton()
+        subPendingUntil = 0
         subGuardUntil = System.currentTimeMillis() + 2000
+        handler.postDelayed({ spuList().lastOrNull()?.let { activeSpu = it.id } }, 800)
         Toast.makeText(this, "Subtitle dimuat", Toast.LENGTH_SHORT).show()
     }
 
@@ -543,7 +567,8 @@ class PlayerActivity : AppCompatActivity() {
                         player.spuTrack = id
                         subtitleOn = id != -1
                         subGuardUntil = System.currentTimeMillis() + 1500
-                        if (id != -1) lastSpu = id
+                        if (id != -1) activeSpu = id
+                        subPendingUntil = 0
                         updateSubButton()
                     }
                 })
@@ -592,9 +617,8 @@ class PlayerActivity : AppCompatActivity() {
             tvTime.text = "${fmt(t)} / ${fmt(len)}"
             btnPlay.setImageResource(if (player.isPlaying) R.drawable.btn_pause else R.drawable.btn_play)
             refreshVolumeUi?.invoke()
-            if (System.currentTimeMillis() > subGuardUntil) {
-                val on = player.spuTrack != -1
-                if (on != subtitleOn) { subtitleOn = on; updateSubButton() }
+            if (!subtitleOn && System.currentTimeMillis() < subPendingUntil && player.isPlaying) {
+                preferredSpu()?.let { selectSpu(it) }
             }
             if (player.isPlaying && player.volume != wantedPlayerVolume()) player.volume = wantedPlayerVolume()
             val st = when {

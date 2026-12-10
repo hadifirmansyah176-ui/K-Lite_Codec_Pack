@@ -8,13 +8,13 @@ import android.view.View
 
 /**
  * Tombol boost berbentuk lingkaran.
- * Putih = mati, merah = aktif. Setiap disentuh: mati -> 200% -> 400% -> mati.
+ * Putih = mati, merah = aktif. Setiap disentuh: mati <-> 500%.
  */
 class BoostButtonView @JvmOverloads constructor(
     ctx: Context, attrs: AttributeSet? = null
 ) : View(ctx, attrs) {
 
-    /** 0 = mati, 200, atau 400 */
+    /** 0 = mati, 500 = aktif */
     var level = 0
         set(v) { field = v; invalidate() }
     var onLevel: ((Int) -> Unit)? = null
@@ -44,7 +44,7 @@ class BoostButtonView @JvmOverloads constructor(
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.action == MotionEvent.ACTION_DOWN) return true
         if (e.action == MotionEvent.ACTION_UP) {
-            level = when (level) { 0 -> 200; 200 -> 400; else -> 0 }
+            level = if (level == 0) 500 else 0
             onLevel?.invoke(level)
             performClick()
             return true
