@@ -27,3 +27,12 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("org.videolan.android:libvlc-all:3.6.0")
 }
+
+// Jaring pengaman: hapus sisa folder package lama (com/example) bila masih ada di repository.
+// Folder lama itu membuat build gagal dengan error "Unresolved reference: R".
+val deleteOldPackage by tasks.registering(Delete::class) {
+    delete(layout.projectDirectory.dir("src/main/java/com/example"))
+}
+tasks.configureEach {
+    if (name == "preBuild") dependsOn(deleteOldPackage)
+}
