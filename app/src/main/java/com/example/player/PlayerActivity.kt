@@ -1,4 +1,4 @@
-package com.example.player
+package com.klitecodec.playerH
 
 import android.Manifest
 import android.content.ContentUris
@@ -591,11 +591,12 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<View>(R.id.mHelp).setOnClickListener { v ->
             menu(v, "About" to {
                 AlertDialog.Builder(this)
-                    .setTitle("About")
+                    .setTitle("K-LiteCodecPack")
                     .setMessage(
-                        "Aplikasi ini hanya untuk hiburan saja tidak diperjual belikan\n\n" +
-                        "Versi saat ini : V.1.0\n\n" +
-                        "by. Anonim"
+                        "Aplikasi ini hanya untuk hiburan Pribadi tidak dijual belikan.\n" +
+                        "Versi saat ini : V.1.0.\n" +
+                        "By.Anonim 11/2026.\n" +
+                        "Abang R."
                     )
                     .setPositiveButton("OK", null)
                     .show()
